@@ -705,30 +705,39 @@ export function runRouteAttempt(
   seed: number,
   obstacles: RectObstacle[] = [],
 ): RouteAttemptResult {
-  const terminalIndex = new TerminalIndex(points)
+  const normalizedPoints = points.map(normalizePoint)
+  const indexedPoints = normalizedPoints.map((point, index) => ({
+    ...point,
+    id: index,
+  }))
+  const terminalIndex = new TerminalIndex(indexedPoints)
   const segmentIndex = new SegmentIndex()
   const obstacleIndex = new RectObstacleIndex(obstacles)
   const routes: Route[] = []
   const unrouted: number[] = []
-  const ordered = orderedPoints(points, attempt, seed)
+  const ordered = orderedPoints(indexedPoints, attempt, seed)
 
-  for (const point of ordered) {
+  for (const indexedPoint of ordered) {
+    const originalId = normalizedPoints[indexedPoint.id]!.id
     const path = findEscapePath(
-      point,
+      indexedPoint,
       segmentIndex,
       terminalIndex,
       obstacleIndex,
-      seed + point.id * 131 + attempt * 977,
+      seed + originalId * 131 + attempt * 977,
     )
     if (!path) {
-      unrouted.push(point.id)
+      unrouted.push(originalId)
       continue
     }
 
     for (let index = 0; index < path.length - 1; index += 1) {
-      segmentIndex.add(point.id, path[index], path[index + 1])
+      segmentIndex.add(indexedPoint.id, path[index], path[index + 1])
     }
-    routes.push({ pointId: point.id, path: compressPath(path) })
+    routes.push({
+      pointId: originalId,
+      path: compressPath(path).map((pt) => ({ ...pt, id: originalId })),
+    })
   }
 
   routes.sort((a, b) => a.pointId - b.pointId)
